@@ -19,7 +19,7 @@ android-root-bundle/
 │   ├── boot_ksun_susfs_v7.img       ← boot image Kernel v7 (#23) fix KSU SELinux context timing + ZeroMount VFS + SuSFS Enhanced
 │   └── AnyKernel3-unicorn-ksun-susfs-v7.zip  ← bản zip flash qua recovery/KSU (Kernel v7)
 ├── modules/
-│   ├── vneid_persist-v2.5.zip       ← dọn prop, nạp sus_path/map/loop (an toàn cho AppZygote) + bảo vệ 9 file sepolicy/file_contexts qua open_redirect + Action xoá cache verdict cũ của VNeID
+│   ├── vneid_persist-v2.7.zip       ← dọn prop (resetprop-rs), sus_path/map/loop (an toàn AppZygote), open_redirect 9 file sepolicy/file_contexts, Action xoá cache VNeID + guardian v2.7 (vbmeta pubkey sync sớm, detach init ptrace, align clean_mnt_ns, zygote_next & adbd hygiene)
 │   ├── DuckUSB-Zygisk-2.2.0-no-adbd-contradiction.zip ← bản DuckUSB 2.2.0 đã vá service.sh (bỏ spoof init.svc.adbd=stopped, tránh lỗi đỏ ADB Runtime contradiction trên Duck Detector; vẫn ẩn USB debugging & giữ System Properties xanh)
 │   ├── hide-developer-options-1.1.1-boot-safe.zip ← giữ Dev options/USB debugging BẬT qua reboot mà không bị Duck Detector warning Mount; tắt tạm khi mở app trong packages.txt
 │   └── lineage_charge_guard-v1.0.zip ← (Đã lỗi thời từ Kernel v5: kernel đã tự tích hợp quirk sạc, không cần cài)
@@ -136,8 +136,13 @@ Cài theo thứ tự, reboot sau mỗi nhóm nếu manager yêu cầu:
 2. **NeoZygisk** (v2.4-289) — injector Zygisk độc lập, che giấu hoàn toàn destructor `__cxa_atexit`.
 3. **HMA-OSS** — module Zygisk ẩn app list (Blacklist cho VNeID + Bank).
 4. **AlwaysStrong** — gồm Tricky Store + TEESimulator, xử lý Keybox attestation.
-5. **vneid_persist** (`modules/vneid_persist-v2.6.zip`) — dọn prop, nạp sus_path/map/loop (bảo toàn 3 APK hệ thống cho AppZygote) và tự động thiết lập `open_redirect` cho 9 file sepolicy/file_contexts/Updater.xml.
-   - **Action (v2.6):** KernelSU Manager → Module → vneid_persist → nút Action = dừng VNeID, xoá 2 file verdict BShield (`cmwoawp.ogg`, `xwoccmwldwasxm.dat`) + `cache/*` + `app_webview/*`; giữ `SKS_*` (đăng nhập/sinh trắc). Dùng khi VNeID còn báo mã lỗi cũ; mở lại app để BShield kiểm tra lại (file tự sinh lại).
+5. **vneid_persist** (`modules/vneid_persist-v2.7.zip`) — dọn prop, nạp sus_path/map/loop (bảo toàn 3 APK hệ thống cho AppZygote), tự động thiết lập `open_redirect` cho 9 file sepolicy/file_contexts/Updater.xml, và tích hợp `guardian.sh` + `post-fs-data.sh` v2.7:
+   - **Action (v2.6+):** KernelSU Manager → Module → vneid_persist → nút Action = dừng VNeID, xoá 2 file verdict BShield (`cmwoawp.ogg`, `xwoccmwldwasxm.dat`) + `cache/*` + `app_webview/*`; giữ `SKS_*` (đăng nhập/sinh trắc). Dùng khi VNeID còn báo mã lỗi cũ; mở lại app để BShield kiểm tra lại (file tự sinh lại).
+   - **v2.7 Persistent Hardening:**
+     1. Tự đồng bộ `ro.boot.vbmeta.public_key_digest` từ `/data/adb/tricky_store/boot_key.bin` trong `post-fs-data.sh` (trước khi `zygote` chạy) để `Build.VBMETA_PUBLIC_KEY_DIGEST` khớp `libc`/property area.
+     2. Tự động tách `zygisk-ptrace64` khỏi `init` (`ctl stop` → `TracerPid: 0`) sau boot & soft-reboot để sạch check `init ptrace`.
+     3. Đồng bộ `clean_mnt_ns` của `zygiskd64`/`zygiskd32` (gỡ `/storage` bị nhân đôi bằng `umount -l /storage`, tuyệt đối không dùng `mount --make-private` dưới `/mnt`/`/storage`) khớp hoàn toàn với `zygote64` → sạch check `Mount` mà không kích hoạt V-Key/MB Bank.
+     4. Bảo vệ dịch vụ `zygote_next` trên Android 17 khi `system_server` soft-reboot + tự tắt `adbd` chạy ngầm khi Dev/ADB đang tắt + tự nối lại Tailscale sau soft-reboot.
 6. **ZeroMount** (`meta-zeromount`) — metamodule nạp module qua VFS redirection (dùng nạp `ohmyfont` không để lại mount point).
 
 7. **Hide Developer Options** (`modules/hide-developer-options-1.1.1-boot-safe.zip`, sửa từ jksalcedo 1.0) — chỉ cần nếu muốn để Dev options + USB debugging bật.
@@ -188,7 +193,7 @@ Fix (v2.2): tích hợp `resetprop-rs` (`bin/resetprop-rs`) vào `vneid_persist`
 
 ### MB Bank (`com.mbmobile`) — Zimperium nhiều rule
 Đã xử lý trọn gói:
-1. `android_serial_banning` → **gỡ** khỏi `target.txt`, khóa `off` trong `apps.map`.
+1. Key Attestation / Strong Integrity → **giữ** `com.mbmobile` trong `/data/adb/tricky_store/target.txt` (không khóa `off` trong `apps.map`) và giữ bảng mount sạch (tránh mount `private` dưới `/mnt` hoặc `/storage`).
 2. `android_custom_rom` → HMA Blacklist, preset giống VNeID (thêm `sus_apps`).
 3. `userdebug_detection` → ẩn 5 file `*debug*.rc` / `gps_debug.conf` (vneid_persist lo sẵn).
 4. **`zygisk_atexit_soinfo` → NeoZygisk** (điểm mấu chốt).
