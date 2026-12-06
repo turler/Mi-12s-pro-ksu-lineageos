@@ -11,9 +11,9 @@ a29a4384a110c0a09dbfeb4bce1148baee38a0cefedfba3062e20d560af11f6e  kernel/boot_ks
 13ede5a93406eab3ec44a5bacee67bccb85a2fdf48c8e7319e19062bf15a1821  modules/DuckUSB-Zygisk-2.2.0-no-adbd-contradiction.zip
 a0003826bb302e0f3d269a1e34ca606e64f1ffedae33559470f9ee9f27bbb32b  modules/hide-developer-options-1.1.1-boot-safe.zip
 71eef7bf7d13e281b0db1b731257df69fe3c9fe254bdfc9c12deb0201ef5d13d  modules/lineage_charge_guard-v1.0.zip
-9f2fab911e32b2127a80e33acd884cf866ec6f1dc793852e649c39c99f6adb32  modules/unicorn-leica-camera-v1.0.0-a17.zip
+4ce1ff9745fce994616c85e88cfce9d9d6ecb479881f9c19877a7f7a75581c12  modules/unicorn-leica-camera-v1.1.0-a17.zip
 1947657fa6da65ba1d864bfea1b1652a524d4db9fc9a4f48034cbc86a1a3e740  modules/vneid_persist-v2.2.zip
-5c6a7002d6c12489210a59a873e2f9e47d522d4a2e5bacb4bbe8913c95b92db1  modules/vneid_persist-v2.8.zip
+0da3c11deb6848a41b71c8835c364b3f2e325127e752562690674e1ad27a0cd0  modules/vneid_persist-v2.9.zip
 f577e8ef67c506d97b90dc3c06b5b4558f8219bdd32df0d9efd3b0d31ac91de1  patches/0001-unicorn-integrate-KernelSU-Next-v3.4.2-SuSFS-v2.3.0-.patch
 4c1827b1d583b57eb46d84d27d182cd526a5560c156b6296472f78e960eb91f9  patches/0002-susfs-v4-cusrom-binder-uid.patch
 915ab5bc040305d15734d5697496680459d86d01d0eb82a12e57186080f71084  patches/0002-susfs-v5-cusrom-binder-uid-charge.patch
