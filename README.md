@@ -19,7 +19,7 @@ android-root-bundle/
 │   ├── boot_ksun_susfs_v7.img       ← boot image Kernel v7 (#23) fix KSU SELinux context timing + ZeroMount VFS + SuSFS Enhanced
 │   └── AnyKernel3-unicorn-ksun-susfs-v7.zip  ← bản zip flash qua recovery/KSU (Kernel v7)
 ├── modules/
-│   ├── vneid_persist-v2.7.zip       ← dọn prop (resetprop-rs), sus_path/map/loop (an toàn AppZygote), open_redirect 9 file sepolicy/file_contexts, Action xoá cache VNeID + guardian v2.7 (vbmeta pubkey sync sớm, detach init ptrace, align clean_mnt_ns, zygote_next & adbd hygiene)
+│   ├── vneid_persist-v2.8.zip       ← dọn prop (resetprop-rs), sus_path/map/loop (an toàn AppZygote), open_redirect 9 file sepolicy/file_contexts, Action xoá cache VNeID + guardian v2.8 (vbmeta pubkey sync sớm, NeoZygisk auto-reinject khi soft-reboot + detach init ptrace, align clean_mnt_ns, zygote_next & adbd hygiene)
 │   ├── unicorn-leica-camera-v1.0.0-a17.zip ← HyperOS Leica Camera 6.7.000500.0 (v2.1) cho Xiaomi 12S Pro trên Official LineageOS 24 (Android 17): inline HAL3 + 5 CHI nodes (eisv2) + GPU Leica Authentic + EROFS/SuSFS 0 mount leak
 │   ├── DuckUSB-Zygisk-2.2.0-no-adbd-contradiction.zip ← bản DuckUSB 2.2.0 đã vá service.sh (bỏ spoof init.svc.adbd=stopped, tránh lỗi đỏ ADB Runtime contradiction trên Duck Detector; vẫn ẩn USB debugging & giữ System Properties xanh)
 │   ├── hide-developer-options-1.1.1-boot-safe.zip ← giữ Dev options/USB debugging BẬT qua reboot mà không bị Duck Detector warning Mount; tắt tạm khi mở app trong packages.txt
@@ -112,7 +112,7 @@ Thứ tự lớp phòng thủ của app và module trị từng lớp:
 | Prop `ro.lineage.*`, `adb_root` | **vneid_persist** (service.sh) | dọn mỗi lần boot |
 
 Danh sách module đang BẬT trên máy (tham chiếu):
-`brene`, `hma_oss_zygisk`, `meta-zeromount` (ZeroMount VFS), `ohmyfont`, `tricky_store` (AlwaysStrong), `unicorn-leica-camera` (Leica Camera 6.7 A17), `vneid_persist` (v2.7),
+`brene`, `hma_oss_zygisk`, `meta-zeromount` (ZeroMount VFS), `ohmyfont`, `tricky_store` (AlwaysStrong), `unicorn-leica-camera` (Leica Camera 6.7 A17), `vneid_persist` (v2.8),
 và `zygisksu` (**NeoZygisk** v2.4).
 
 ---
@@ -137,11 +137,11 @@ Cài theo thứ tự, reboot sau mỗi nhóm nếu manager yêu cầu:
 2. **NeoZygisk** (v2.4-289) — injector Zygisk độc lập, che giấu hoàn toàn destructor `__cxa_atexit`.
 3. **HMA-OSS** — module Zygisk ẩn app list (Blacklist cho VNeID + Bank).
 4. **AlwaysStrong** — gồm Tricky Store + TEESimulator, xử lý Keybox attestation.
-5. **vneid_persist** (`modules/vneid_persist-v2.7.zip`) — dọn prop, nạp sus_path/map/loop (bảo toàn 3 APK hệ thống cho AppZygote), tự động thiết lập `open_redirect` cho 9 file sepolicy/file_contexts/Updater.xml, và tích hợp `guardian.sh` + `post-fs-data.sh` v2.7:
+5. **vneid_persist** (`modules/vneid_persist-v2.8.zip`) — dọn prop, nạp sus_path/map/loop (bảo toàn 3 APK hệ thống cho AppZygote), tự động thiết lập `open_redirect` cho 9 file sepolicy/file_contexts/Updater.xml, và tích hợp `guardian.sh` + `post-fs-data.sh` v2.8:
    - **Action (v2.6+):** KernelSU Manager → Module → vneid_persist → nút Action = dừng VNeID, xoá 2 file verdict BShield (`cmwoawp.ogg`, `xwoccmwldwasxm.dat`) + `cache/*` + `app_webview/*`; giữ `SKS_*` (đăng nhập/sinh trắc). Dùng khi VNeID còn báo mã lỗi cũ; mở lại app để BShield kiểm tra lại (file tự sinh lại).
-   - **v2.7 Persistent Hardening:**
+   - **v2.7–v2.8 Persistent Hardening:**
      1. Tự đồng bộ `ro.boot.vbmeta.public_key_digest` từ `/data/adb/tricky_store/boot_key.bin` trong `post-fs-data.sh` (trước khi `zygote` chạy) để `Build.VBMETA_PUBLIC_KEY_DIGEST` khớp `libc`/property area.
-     2. Tự động tách `zygisk-ptrace64` khỏi `init` (`ctl stop` → `TracerPid: 0`) sau boot & soft-reboot để sạch check `init ptrace`.
+     2. Tự động tách `zygisk-ptrace64` khỏi `init` (`ctl stop` → `TracerPid: 0`) sau boot để sạch check `init ptrace` (kể cả trước isolated helper mang `GID 3009 readproc` trên Android 17), **và ở bản v2.8 tự động kích hoạt lại `ctl start` + nạp lại NeoZygisk khi có Soft Reboot / `zygote` restart** (khắc phục triệt để lỗi mất Zygisk sau Soft Reboot và giữ trạng thái `zygote64: 😋 injected` chuẩn xác trong `/data/adb/neozygisk/module.prop`).
      3. Đồng bộ `clean_mnt_ns` của `zygiskd64`/`zygiskd32` (gỡ `/storage` bị nhân đôi bằng `umount -l /storage`, tuyệt đối không dùng `mount --make-private` dưới `/mnt`/`/storage`) khớp hoàn toàn với `zygote64` → sạch check `Mount` mà không kích hoạt V-Key/MB Bank.
      4. Bảo vệ dịch vụ `zygote_next` trên Android 17 khi `system_server` soft-reboot + tự tắt `adbd` chạy ngầm khi Dev/ADB đang tắt + tự nối lại Tailscale sau soft-reboot.
 6. **ZeroMount** (`meta-zeromount`) — metamodule nạp module qua VFS redirection (dùng nạp `ohmyfont` không để lại mount point).
